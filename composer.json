@@ -1,7 +1,7 @@
 {
     "name": "brouardt/glpi-plugin-favorites",
     "version": "1.0.6",
-    "description": "manage favorites menus to simplify the admin life",
+    "description": "manage favorites menus to simplify admin life",
     "authors": [
         {
             "name": "Thierry Brouard",
