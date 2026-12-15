@@ -20,7 +20,7 @@ Ce plugin vous permet de gérer les favoris des menus les plus utilisés. Très 
 2 méthodes :
 1) Rendez-vous dans votre dossier plugins et tapez 
 ``git clone https://github.com/brouardt/glpi-plugin-favorites.git favorites`` [entrer]
-2) Télécharger le dernière version ``https://github.com/brouardt/glpi-plugin-favorites/releases`` directement depuis gitgub, extraire l'archive, renommer le dossier en "favorites" et le glisser dans le dossier plugin de votre GLPI
+2) Télécharger le dernière version ``https://github.com/brouardt/glpi-plugin-favorites/releases`` directement depuis GitHub, extraire l'archive, renommer le dossier en "favorites" et le glisser dans le dossier plugin de votre GLPI
 
 #### ⚙️ Configuration
 Pour ajouter ou supprimer des menus en favoris, il vous suffit de vous rendre dans vos préférences dans l'onglet Favoris et de sélectionner dans les menus à afficher ceux que vous préférez.  
