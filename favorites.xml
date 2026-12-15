@@ -391,7 +391,7 @@
             <num>1.0.8</num>
             <compatibility>~12.0</compatibility>
             <download_url>
-                https://github.com/brouardt/glpi-plugin-favorites/releases/download/1.0.6/favorites.zip
+                https://github.com/brouardt/glpi-plugin-favorites/releases/download/1.0.8/favorites.zip
             </download_url>
         </version>
          <version>
