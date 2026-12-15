@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.7] - 2026-12-15
+
+### GLPI 12 compatibility
+
+- Updated plugin requirements, class loading and coding conventions for GLPI 12.
+- Preserved existing profile rights during installation and updates.
+- Removed the legacy database foreign key and prevented uninstall from deleting plugin source files.
+- Updated preference and profile forms for the GLPI 12 request security model.
+
 ## [1.0.6] - 2026-09-04
 
 ## Setup

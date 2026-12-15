@@ -24,7 +24,7 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
@@ -42,15 +42,16 @@ if (!defined('GLPI_ROOT')) {
 
 class Preference extends CommonDBTM
 {
-    public static $rightname = PLUGIN_FAVORITES_RIGHTS;
+    public static string $rightname = PLUGIN_FAVORITES_RIGHTS;
 
-    public $can_be_translated = true;
+    public bool $can_be_translated = true;
+
 
     /**
-     * @param $nb
+     * @param int $nb
      * @return string
      */
-    public static function getTypeName($nb = 0)
+    public static function getTypeName($nb = 0): string
     {
         return __s('Favorites', PLUGIN_FAVORITES);
     }
@@ -58,7 +59,7 @@ class Preference extends CommonDBTM
     /**
      * @return string
      */
-    public static function getIcon()
+    public static function getIcon(): string
     {
         return 'ti ti-heart';
     }
@@ -66,12 +67,13 @@ class Preference extends CommonDBTM
     /**
      * @return void
      */
-    public static function showPreferences()
+    public static function showPreferences(): void
     {
-        $preference = Preference::getPreferences();
+        $preference = self::getPreferences();
 
         if ($preference) {
-            $preference['types'] = json_decode($preference['types']);
+            $types = json_decode($preference['types'] ?? '[]', true);
+            $preference['types'] = is_array($types) ? $types : [];
             $mode = 'update';
         } else {
             $preference['id'] = Session::getLoginUserID();
@@ -81,14 +83,10 @@ class Preference extends CommonDBTM
             $mode = 'add';
         }
 
-        if (self::canCreate() || self::canUpdate()) {
-            $can_edit = true;
-        } else {
-            $can_edit = false;
-        }
+        $can_edit = self::canCreate() || self::canUpdate();
 
         // compose multiple choice menu
-        $menu = $_SESSION['glpimenu'];
+        $menu = $_SESSION['glpimenu'] ?? [];
         $list = [];
         foreach ($menu as $item => $object) {
             if (!empty($object['types'])) {
@@ -108,19 +106,19 @@ class Preference extends CommonDBTM
             'preference' => $preference,
             'menus' => $list,
             'mode' => $mode,
-            'canedit' => $can_edit
+            'can_edit' => $can_edit,
         ]);
     }
 
 
     /**
      * @param CommonGLPI $item
-     * @param $withtemplate
-     * @return string|string[]
+     * @param int $withtemplate
+     * @return string
      */
-    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
-        if (($item->getType() == 'Preference')) {
+        if ($item instanceof \Preference) {
             return self::createTabEntry(self::getTypeName(), 0, $item::getType(), self::getIcon());
         }
         return '';
@@ -128,13 +126,13 @@ class Preference extends CommonDBTM
 
     /**
      * @param CommonGLPI $item
-     * @param $tabnum
-     * @param $withtemplate
+     * @param int $tabnum
+     * @param int $withtemplate
      * @return true
      */
-    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
+    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0): bool
     {
-        if ($item->getType() == 'Preference') {
+        if ($item instanceof \Preference) {
             self::showPreferences();
         }
 
@@ -142,31 +140,33 @@ class Preference extends CommonDBTM
     }
 
     /**
-     * @return array
+     * @return array|false
      */
-    public static function getPreferences()
+    public static function getPreferences(): array|false
     {
         global $DB;
 
         return $DB->request([
             'SELECT' => ['id', 'types', 'always_in_first', 'disable_additive_ticket_menu'],
-            'FROM' => 'glpi_plugin_favorites_preferences',
+            'FROM' => self::getTable(),
             'WHERE' => ['id' => Session::getLoginUserID()],
         ])->current();
     }
 
     /**
      * @param $input
-     * @return mixed
+     * @return array|bool
      */
-    protected function prepareInput($input)
+    private function preparePreferencesInput($input): array|bool
     {
+        if (!is_array($input)) {
+            return false;
+        }
+
         if (isset($input['types'])) {
-            if (empty($input['types'])) {
-                $input['types'] = json_encode([]);
-            } else {
-                $input['types'] = json_encode($input['types']);
-            }
+            $types = is_array($input['types']) ? $input['types'] : [];
+            $types = array_values(array_filter($types, 'is_string'));
+            $input['types'] = json_encode($types, JSON_INVALID_UTF8_SUBSTITUTE) ?: '[]';
         }
 
         return $input;
@@ -174,20 +174,20 @@ class Preference extends CommonDBTM
 
     /**
      * @param $input
-     * @return false|mixed[]
+     * @return array|bool
      */
-    public function prepareInputForAdd($input)
+    public function prepareInputForAdd($input): array|bool
     {
-        return $this->prepareInput($input);
+        return $this->preparePreferencesInput($input);
     }
 
     /**
      * @param $input
-     * @return false|mixed[]
+     * @return array|bool
      */
-    public function prepareInputForUpdate($input)
+    public function prepareInputForUpdate($input): array|bool
     {
-        return $this->prepareInput($input);
+        return $this->preparePreferencesInput($input);
     }
 
 }

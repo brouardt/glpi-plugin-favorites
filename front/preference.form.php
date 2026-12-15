@@ -24,20 +24,15 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
 use GlpiPlugin\Favorites\Preference;
 
-if (!isset($_GET['id'])) {
-    $_GET['id'] = '';
-}
-if (!isset($_GET['withtemplate'])) {
-    $_GET['withtemplate'] = '';
-}
+require_once dirname(__DIR__, 3) . '/inc/includes.php';
 
-if (isset($_POST['id']) && (int)$_POST['id'] !== Session::getLoginUserID()) {
+if (!isset($_POST['id']) || (int) $_POST['id'] !== Session::getLoginUserID()) {
     Session::addMessageAfterRedirect(
         __s('You do not have permission to modify this item', PLUGIN_FAVORITES),
         false,
@@ -47,7 +42,7 @@ if (isset($_POST['id']) && (int)$_POST['id'] !== Session::getLoginUserID()) {
     if (isset($_POST['add'])) {
         $preference->check(-1, CREATE, $_POST);
         $preference->add($_POST);
-    } else if (isset($_POST['update'])) {
+    } elseif (isset($_POST['update'], $_POST['id'])) {
         $preference->check($_POST['id'], UPDATE);
         $preference->update($_POST);
     }

@@ -24,19 +24,21 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Favorites\Favorite;
-use GlpiPlugin\Favorites\Profile;
 use GlpiPlugin\Favorites\Preference;
+use GlpiPlugin\Favorites\Profile;
 
 define('PLUGIN_FAVORITES', 'favorites');
 define('PLUGIN_FAVORITES_CONFIG', 'plugin:favorites');
 define('PLUGIN_FAVORITES_RIGHTS', 'plugin_favorites');
-define('PLUGIN_FAVORITES_VERSION', '1.0.6');
+define('PLUGIN_FAVORITES_VERSION', '1.0.7');
+define('PLUGIN_FAVORITES_MIN_GLPI_VERSION', '12.0.0');
+define('PLUGIN_FAVORITES_MAX_GLPI_VERSION', '12.0.99');
 
 if (!defined('PLUGIN_FAVORITES_DIR')) {
     define('PLUGIN_FAVORITES_DIR', Plugin::getPhpDir(PLUGIN_FAVORITES));
@@ -50,13 +52,13 @@ function plugin_init_favorites(): void
     /** @var array<string, array<string, mixed>> $PLUGIN_HOOKS */
     global $PLUGIN_HOOKS;
 
-    Plugin::registerClass(Profile::class, ['addtabon' => 'Profile']);
+    Plugin::registerClass(Profile::class, ['addtabon' => \Profile::class]);
     $PLUGIN_HOOKS[Hooks::CHANGE_PROFILE][PLUGIN_FAVORITES] = [Profile::class, 'initProfile'];
 
     $plugin = new Plugin();
     if (Session::getLoginUserID() && $plugin->isActivated(PLUGIN_FAVORITES)) {
         if (Session::haveRight(PLUGIN_FAVORITES_RIGHTS, READ)) {
-            Plugin::registerClass(Preference::class, ['addtabon' => 'Preference']);
+            Plugin::registerClass(Preference::class, ['addtabon' => \Preference::class]);
             $PLUGIN_HOOKS[Hooks::REDEFINE_MENUS][PLUGIN_FAVORITES] = [Favorite::class, 'redefineMenus'];
         }
     }
@@ -74,12 +76,33 @@ function plugin_version_favorites(): array
         'author' => 'Thierry Brouard',
         'license' => 'GPL v3+',
         'homepage' => 'https://github.com/brouardt/glpi-plugin-favorites',
+        'csp_compliant'  => true,
         'requirements' => [
             'glpi' => [
-                'min' => '11.0.0',
-                'max' => '11.0.99',
-            ]
+                'min' => PLUGIN_FAVORITES_MIN_GLPI_VERSION,
+                'max' => PLUGIN_FAVORITES_MAX_GLPI_VERSION,
+            ],
         ],
     ];
 }
 
+/**
+ * Check pre-requisites before install
+ * OPTIONNAL, but recommanded
+ *
+ * @return boolean
+ */
+function plugin_favorites_check_prerequisites(): bool
+{
+    $prerequisitesSuccess = true;
+
+    $output = [];
+    if (version_compare(GLPI_VERSION, "12.0.0", 'lt')) {
+        $output[] = "This plugin requires GLPI >= " . PLUGIN_FAVORITES_MIN_GLPI_VERSION . " and GLPI < " . PLUGIN_FAVORITES_MAX_GLPI_VERSION;
+        $prerequisitesSuccess = false;
+    }
+
+    echo implode(' ', $output);
+
+    return $prerequisitesSuccess;
+}

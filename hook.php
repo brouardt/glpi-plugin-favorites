@@ -24,31 +24,29 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
-use GlpiPlugin\Favorites\Profile;
 use GlpiPlugin\Favorites\Preference;
+use GlpiPlugin\Favorites\Profile;
 
 /**
  * Plugin install process
  */
 function plugin_favorites_install(): bool
 {
-//    $migration = new Migration(PLUGIN_FAVORITES_VERSION);
-
     $config = new Config();
     $current = $config->getConfigurationValue(PLUGIN_FAVORITES_CONFIG, 'version');
     favorites_install_sql($current);
 
     Config::setConfigurationValues(PLUGIN_FAVORITES_CONFIG, ['version' => PLUGIN_FAVORITES_VERSION]);
 
-//    //execute the whole migration
-//    $migration->executeMigration();
-
     Profile::initProfile();
-    Profile::createFirstAccess($_SESSION['glpiactiveprofile']['id']);
+    $profile_id = $_SESSION['glpiactiveprofile']['id'] ?? null;
+    if ($current === null && $profile_id !== null) {
+        Profile::createFirstAccess((int) $profile_id);
+    }
 
     return true;
 }
@@ -71,8 +69,6 @@ function plugin_favorites_uninstall(): bool
 
     $DB->dropTable(Preference::getTable(), true);
 
-    Toolbox::deleteDir(PLUGIN_FAVORITES_DIR);
-
     return true;
 }
 
@@ -81,19 +77,45 @@ function plugin_favorites_uninstall(): bool
  * @param string|null $current_version
  * @return void
  */
-function favorites_install_sql(string|null $current_version): void
+function favorites_install_sql(?string $current_version): void
 {
     /** @var DBmysql $DB */
     global $DB;
 
-    if (is_null($current_version)) {
-        $current_version = '0.0.0';
+    $current_version ??= '0.0.0';
+    $table = Preference::getTable();
+
+    if (!$DB->tableExists($table)) {
+        $DB->runFile(PLUGIN_FAVORITES_DIR . '/scripts/sql/up-1.0.0.sql');
     }
 
-    $versions = ['1.0.0', '1.0.1'];
-    foreach ($versions as $version) {
-        if (version_compare($version, $current_version, '>')) {
-            $DB->runFile(PLUGIN_FAVORITES_DIR . "/scripts/sql/up-$version.sql");
+    if ($DB->tableExists($table)) {
+        $has_always_in_first = $DB->fieldExists($table, 'always_in_first');
+        $has_disable_additive_ticket_menu = $DB->fieldExists($table, 'disable_additive_ticket_menu');
+
+        if (!$has_always_in_first && !$has_disable_additive_ticket_menu) {
+            $DB->runFile(PLUGIN_FAVORITES_DIR . '/scripts/sql/up-1.0.1.sql');
+        } elseif ($has_always_in_first !== $has_disable_additive_ticket_menu) {
+            $migration = new Migration(PLUGIN_FAVORITES_VERSION);
+            if (!$has_always_in_first) {
+                $migration->addField($table, 'always_in_first', 'bool', [
+                    'value' => 1,
+                    'after' => 'types',
+                ]);
+            }
+            if (!$has_disable_additive_ticket_menu) {
+                $migration->addField($table, 'disable_additive_ticket_menu', 'bool', [
+                    'value' => 0,
+                    'after' => 'always_in_first',
+                ]);
+            }
+            $migration->executeMigration();
         }
+    }
+
+    if (version_compare($current_version, '1.0.7', '<')) {
+        $migration = new Migration(PLUGIN_FAVORITES_VERSION);
+        $migration->dropForeignKeyContraint($table, 'users_id');
+        $migration->executeMigration();
     }
 }

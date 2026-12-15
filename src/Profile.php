@@ -24,14 +24,13 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
 namespace GlpiPlugin\Favorites;
 
 use CommonGLPI;
-use DbUtils;
 use Glpi\Application\View\TemplateRenderer;
 use ProfileRight;
 use Session;
@@ -43,17 +42,16 @@ if (!defined('GLPI_ROOT')) {
 
 class Profile extends \Profile
 {
-    public static $rightname = 'profile';
+    public static string $rightname = 'profile';
 
     /**
      * @param CommonGLPI $item
      * @param int $withtemplate
-     *
      * @return string
      */
-    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
-        if ($item->getType() == 'Profile') {
+        if ($item instanceof \Profile) {
             return self::createTabEntry(__s('Favorites', PLUGIN_FAVORITES));
         }
 
@@ -63,7 +61,7 @@ class Profile extends \Profile
     /**
      * @return string
      */
-    public static function getIcon()
+    public static function getIcon(): string
     {
         return 'ti ti-heart';
     }
@@ -72,10 +70,9 @@ class Profile extends \Profile
      * @param CommonGLPI $item
      * @param int $tabnum
      * @param int $withtemplate
-     *
      * @return bool
      */
-    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
+    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0): bool
     {
         if (!$item instanceof \Profile || !self::canView()) {
             return false;
@@ -90,16 +87,16 @@ class Profile extends \Profile
             'profile' => $profile,
             'title' => __s('Favorites', PLUGIN_FAVORITES),
             'rights' => self::getAllRights(),
-            'canedit' =>  Session::haveRightsOr(self::$rightname, [CREATE, UPDATE, PURGE])
+            'can_edit' => Session::haveRightsOr(self::$rightname, [CREATE, UPDATE, PURGE]),
         ]);
 
         return true;
     }
 
     /**
-     * @return array[]
+     * @return array
      */
-    static function getAllRights()
+    public static function getAllRights(): array
     {
         return [
             [
@@ -112,35 +109,63 @@ class Profile extends \Profile
     }
 
     /**
-     * @param $profile_id
+     * @param int $profile_id
+     * @return void
      */
-    public static function createFirstAccess($profile_id)
+    public static function createFirstAccess(int $profile_id): void
     {
-        self::addDefaultProfileInfos($profile_id, [PLUGIN_FAVORITES_RIGHTS => (CREATE + READ + UPDATE + PURGE)], true);
+        self::addDefaultProfileInfos(
+            $profile_id,
+            [PLUGIN_FAVORITES_RIGHTS => (CREATE + READ + UPDATE + PURGE)],
+            true
+        );
     }
 
     /**
-     * @param $profiles_id
-     * @param $rights
+     * @param int $profiles_id
+     * @param array $rights
+     * @param bool $initialize_empty_rights
      * @return void
      */
-    public static function addDefaultProfileInfos($profiles_id, $rights, $drop_existing = false)
+    public static function addDefaultProfileInfos(
+        int $profiles_id,
+        array $rights,
+        bool $initialize_empty_rights = false
+    ): void
     {
+        global $DB;
+
         $profileRight = new ProfileRight();
 
-        $dbu = new DbUtils();
         foreach ($rights as $right => $value) {
-            if ($dbu->countElementsInTable('glpi_profilerights', ['profiles_id' => $profiles_id, 'name' => $right]) && $drop_existing) {
-                $profileRight->deleteByCriteria(['profiles_id' => $profiles_id, 'name' => $right]);
-            }
-            if (!$dbu->countElementsInTable('glpi_profilerights', ['profiles_id' => $profiles_id, 'name' => $right])) {
-                $myright['profiles_id'] = $profiles_id;
-                $myright['name'] = $right;
-                $myright['rights'] = $value;
-                $profileRight->add($myright);
+            $existing_right = $DB->request([
+                'SELECT' => ['id', 'rights'],
+                'FROM' => ProfileRight::getTable(),
+                'WHERE' => [
+                    'profiles_id' => $profiles_id,
+                    'name' => $right,
+                ],
+            ])->current();
 
-                //Add right to the current session
-                $_SESSION['glpiactiveprofile'][$right] = $value;
+            if ($existing_right === false) {
+                $profileRight->add([
+                    'profiles_id' => $profiles_id,
+                    'name' => $right,
+                    'rights' => $value,
+                ]);
+                $active_rights = $value;
+            } elseif ($initialize_empty_rights && (int) $existing_right['rights'] === 0) {
+                $active_rights = $DB->update(
+                    ProfileRight::getTable(),
+                    ['rights' => $value],
+                    ['id' => $existing_right['id']]
+                ) ? $value : $existing_right['rights'];
+            } else {
+                $active_rights = $existing_right['rights'];
+            }
+
+            if ((int) ($_SESSION['glpiactiveprofile']['id'] ?? 0) === $profiles_id) {
+                $_SESSION['glpiactiveprofile'][$right] = $active_rights;
             }
         }
     }
@@ -148,38 +173,42 @@ class Profile extends \Profile
     /**
      * Initialize profiles
      */
-    public static function initProfile()
+    public static function initProfile(): void
     {
         global $DB;
 
-        $profile = new self();
-        $dbu = new DbUtils();
-
-        //Add new rights in glpi_profilerights table
-        foreach ($profile->getAllRights() as $data) {
-            if ($dbu->countElementsInTable('glpi_profilerights', ['name' => $data['field']]) == 0) {
+        // Ensure the plugin right exists in the profile-rights registry.
+        foreach (self::getAllRights() as $data) {
+            if ($DB->request([
+                'SELECT' => 'id',
+                'FROM' => ProfileRight::getTable(),
+                'WHERE' => ['name' => $data['field']],
+            ])->current() === false) {
                 ProfileRight::addProfileRights([$data['field']]);
             }
         }
 
+        $profile_id = $_SESSION['glpiactiveprofile']['id'] ?? null;
+        if ($profile_id === null) {
+            return;
+        }
+
         $it = $DB->request([
-            'FROM' => 'glpi_profilerights',
+            'FROM' => ProfileRight::getTable(),
             'WHERE' => [
-                'profiles_id' => $_SESSION['glpiactiveprofile']['id'],
-                'name' => ['LIKE', '%' . PLUGIN_FAVORITES_RIGHTS . '%']
-            ]
+                'profiles_id' => $profile_id,
+                'name' => array_column(self::getAllRights(), 'field'),
+            ],
         ]);
         foreach ($it as $prof) {
-            if (isset($_SESSION['glpiactiveprofile'])) {
-                $_SESSION['glpiactiveprofile'][$prof['name']] = $prof['rights'];
-            }
+            $_SESSION['glpiactiveprofile'][$prof['name']] = $prof['rights'];
         }
     }
 
     /**
      * @return void
      */
-    public static function removeRightsFromSession()
+    public static function removeRightsFromSession(): void
     {
         foreach (self::getAllRights() as $right) {
             if (isset($_SESSION['glpiactiveprofile'][$right['field']])) {

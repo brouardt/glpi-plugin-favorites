@@ -24,7 +24,7 @@
  * -------------------------------------------------------------------------
  * @copyright Copyright (C) 2026 by the favorites plugin team.
  * @license   GPL-3.0 https://opensource.org/license/gpl-3.0
- * @link      https://github.com/brouardt/glpi-plugin-favorite
+ * @link      https://github.com/brouardt/glpi-plugin-favorites
  * -------------------------------------------------------------------------
  */
 
@@ -38,13 +38,13 @@ if (!defined('GLPI_ROOT')) {
 
 class Favorite extends CommonDBTM
 {
-    public static $rightname = PLUGIN_FAVORITES_RIGHTS;
+    public static string $rightname = PLUGIN_FAVORITES_RIGHTS;
 
     /**
-     * @param $nb
+     * @param int $nb
      * @return string
      */
-    public static function getTypeName($nb = 0)
+    public static function getTypeName($nb = 0): string
     {
         return _n('Favorite', 'Favorites', $nb, PLUGIN_FAVORITES);
     }
@@ -52,7 +52,7 @@ class Favorite extends CommonDBTM
     /**
      * @return string
      */
-    public static function getMenuName()
+    public static function getMenuName(): string
     {
         return __s('Favorites', PLUGIN_FAVORITES);
     }
@@ -60,32 +60,35 @@ class Favorite extends CommonDBTM
     /**
      * @return string
      */
-    public static function getIcon()
+    public static function getIcon(): string
     {
         return "ti ti-heart";
     }
 
 
     /**
-     * @param $menus
-     * @return array|array[]
+     * @param array $menus
+     * @return array
      */
-    public static function redefineMenus($menus)
+    public static function redefineMenus(array $menus): array
     {
         if (self::canView()) {
             $preference = Preference::getPreferences();
 
-            if (isset($preference['types'])) {
+            if (is_array($preference) && isset($preference['types'])) {
 
-                $types = json_decode($preference['types']);
+                $types = json_decode((string) ($preference['types'] ?? '[]'), true);
+                if (!is_array($types)) {
+                    $types = [];
+                }
 
-                $favorites_menu = [PLUGIN_FAVORITES =>
-                    [
+                $favorites_menu = [
+                    PLUGIN_FAVORITES => [
                         'title' => self::getMenuName(),
                         'types' => $types,
                         'icon' => self::getIcon(),
-                        'content' => []
-                    ]
+                        'content' => [],
+                    ],
                 ];
 
                 if (!empty($types)) {
@@ -98,7 +101,14 @@ class Favorite extends CommonDBTM
                             continue;
                         }
                         $data = $type::getMenuContent();
-                        if ($preference['disable_additive_ticket_menu'] && array_key_exists('create_ticket', $data)) {
+                        if (!is_array($data)) {
+                            continue;
+                        }
+                        if (
+                            !empty($preference['disable_additive_ticket_menu'])
+                            && array_key_exists('create_ticket', $data)
+                            && isset($data['ticket'])
+                        ) {
                             $data = $data['ticket'];
                         }
                         if (isset($data['is_multi_entries']) && $data['is_multi_entries']) {
@@ -109,7 +119,7 @@ class Favorite extends CommonDBTM
                     }
                 }
 
-                if ($preference['always_in_first']) {
+                if (!empty($preference['always_in_first'])) {
                     // return favorites menu always in first
                     $menus = $favorites_menu + $menus;
                 } else {
