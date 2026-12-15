@@ -140,9 +140,9 @@ class Preference extends CommonDBTM
     }
 
     /**
-     * @return array|false
+     * @return array|null
      */
-    public static function getPreferences(): array|false
+    public static function getPreferences(): ?array
     {
         global $DB;
 
